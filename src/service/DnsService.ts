@@ -1,22 +1,35 @@
+import net from "node:net";
 import { SharedTokenAuthenticatorService } from "./SharedTokenAuthenticatorService.js";
-import type { DnsRegistryRepository, DnsResponse, RegisterDnsRequest, RegisterLocationEntry } from "../types/index.js";
+import type {
+  DnsRegistryRepository,
+  DnsResponse,
+  RegisterDnsRequest,
+  RegisterLocationEntry,
+} from "../types/index.js";
 
 export interface DnsServiceOptions {
   registerToken: string;
   registry: DnsRegistryRepository;
+  hostIp?: string;
 }
 
 export class DnsService {
   private readonly authenticator: SharedTokenAuthenticatorService;
+  private readonly hostIp: string | undefined;
 
   constructor(private readonly options: DnsServiceOptions) {
-    this.authenticator = new SharedTokenAuthenticatorService(options.registerToken);
+    this.authenticator = new SharedTokenAuthenticatorService(
+      options.registerToken,
+    );
+    this.hostIp = this.validateHostIp(options.hostIp);
   }
 
   async register(request: RegisterDnsRequest): Promise<DnsResponse> {
+    const ip = this.hostIp ?? request.ip;
+
     console.log("[DNS] Register requested:", {
       name: request.name,
-      ip: request.ip,
+      ip,
       port: request.port,
       requestedAt: new Date().toISOString(),
     });
@@ -31,7 +44,7 @@ export class DnsService {
 
     const entry: RegisterLocationEntry = {
       name: request.name,
-      ip: request.ip,
+      ip,
       port: request.port,
     };
 
@@ -49,6 +62,18 @@ export class DnsService {
       action: "register",
       data: savedEntry,
     };
+  }
+
+  private validateHostIp(hostIp: string | undefined): string | undefined {
+    if (!hostIp) {
+      return undefined;
+    }
+
+    if (net.isIP(hostIp.trim()) === 0) {
+      throw new Error("HOST_IP must be a valid IP address");
+    }
+
+    return hostIp.trim();
   }
 
   async resolve(name: string): Promise<DnsResponse> {
