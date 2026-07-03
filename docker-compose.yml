@@ -3,7 +3,8 @@ services:
     build:
       context: .
     environment:
-      DNS_REGISTER_TOKEN: ${DNS_REGISTER_TOKEN:-change-me}
+      DNS_REGISTER_TOKEN: ${DNS_REGISTER_TOKEN:-dev-token}
+      HOST_IP: ${HOST_IP}
       DATABASE_URL: file:/app/data/dev.db
       HEALTH_CHECK_INTERVAL_MS: ${HEALTH_CHECK_INTERVAL_MS:-10000}
       HEALTH_CHECK_TIMEOUT_MS: ${HEALTH_CHECK_TIMEOUT_MS:-2000}
