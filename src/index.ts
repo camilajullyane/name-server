@@ -5,7 +5,6 @@ import { HealthCheckService } from "./service/HealthCheckService.js";
 import { UdpServer } from "./infra/udp/UdpServer.js";
 
 const registerToken = process.env.DNS_REGISTER_TOKEN;
-const hostIp = process.env.HOST_IP;
 const healthCheckIntervalMs = readPositiveIntegerEnv(
   "HEALTH_CHECK_INTERVAL_MS",
   10_000,
@@ -30,7 +29,7 @@ const healthCheckService = new HealthCheckService({
   timeoutMs: healthCheckTimeoutMs,
   failureThreshold: healthCheckFailureThreshold,
 });
-const dnsService = new DnsService({ registerToken, registry, hostIp });
+const dnsService = new DnsService({ registerToken, registry });
 const dnsController = new DnsController(dnsService);
 const server = new UdpServer(async (message) => {
   const response = await dnsController.handleMessage(message);
