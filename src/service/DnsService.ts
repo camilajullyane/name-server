@@ -1,5 +1,10 @@
 import { SharedTokenAuthenticatorService } from "./SharedTokenAuthenticatorService.js";
-import type { DnsRegistryRepository, DnsResponse, RegisterDnsRequest, RegisterLocationEntry } from "../types/index.js";
+import type {
+  DnsRegistryRepository,
+  DnsResponse,
+  RegisterDnsRequest,
+  RegisterLocationEntry,
+} from "../types/index.js";
 
 export interface DnsServiceOptions {
   registerToken: string;
@@ -10,13 +15,18 @@ export class DnsService {
   private readonly authenticator: SharedTokenAuthenticatorService;
 
   constructor(private readonly options: DnsServiceOptions) {
-    this.authenticator = new SharedTokenAuthenticatorService(options.registerToken);
+    this.authenticator = new SharedTokenAuthenticatorService(
+      options.registerToken,
+    );
   }
 
   async register(request: RegisterDnsRequest): Promise<DnsResponse> {
+    const ip = request.ip;
+
     console.log("[DNS] Register requested:", {
       name: request.name,
-      ip: request.ip,
+      requestedIp: request.ip,
+      registeredIp: ip,
       port: request.port,
       requestedAt: new Date().toISOString(),
     });
@@ -31,7 +41,7 @@ export class DnsService {
 
     const entry: RegisterLocationEntry = {
       name: request.name,
-      ip: request.ip,
+      ip,
       port: request.port,
     };
 
