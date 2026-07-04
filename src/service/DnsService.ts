@@ -22,6 +22,14 @@ export class DnsService {
     });
 
     if (!this.authenticator.isAuthorized(request.token)) {
+      console.warn("[DNS] Register failed:", {
+        reason: "unauthorized",
+        name: request.name,
+        ip: request.ip,
+        port: request.port,
+        failedAt: new Date().toISOString(),
+      });
+
       return {
         ok: false,
         action: "register",
@@ -35,7 +43,22 @@ export class DnsService {
       port: request.port,
     };
 
-    const savedEntry = await this.options.registry.saveLocation(entry);
+    let savedEntry;
+
+    try {
+      savedEntry = await this.options.registry.saveLocation(entry);
+    } catch (error) {
+      console.error("[DNS] Register failed:", {
+        reason: "registry_save_failed",
+        name: entry.name,
+        ip: entry.ip,
+        port: entry.port,
+        error: error instanceof Error ? error.message : String(error),
+        failedAt: new Date().toISOString(),
+      });
+
+      throw error;
+    }
 
     console.log("[DNS] Registered service:", {
       name: entry.name,

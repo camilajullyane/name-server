@@ -3,6 +3,15 @@ import type { DnsRegistryRepository, HealthCheckTarget } from "../types/index.js
 
 const HEALTH_CHECK_PATH = "/health";
 
+type HealthCheckRunStatus = "healthy" | "degraded" | "unhealthy" | "no-targets";
+
+interface HealthCheckRunResult {
+  target: HealthCheckTarget;
+  healthy: boolean;
+  checkedAt: Date;
+  failureCount: number;
+}
+
 export interface HealthCheckServiceOptions {
   registry: DnsRegistryRepository;
   intervalMs: number;
@@ -52,10 +61,11 @@ export class HealthCheckService {
 
     try {
       const targets = await this.options.registry.listHealthCheckTargets();
-
-      await Promise.all(
+      const results = await Promise.all(
         targets.map((target) => this.checkAndUpdateTarget(target)),
       );
+
+      this.logRunStatus(results);
     } catch (error) {
       console.error("Health check error:", error);
     } finally {
@@ -63,17 +73,28 @@ export class HealthCheckService {
     }
   }
 
-  private async checkAndUpdateTarget(target: HealthCheckTarget): Promise<void> {
+  private async checkAndUpdateTarget(
+    target: HealthCheckTarget,
+  ): Promise<HealthCheckRunResult> {
     const healthy = await this.checkTarget(target);
+    const checkedAt = new Date();
+    const failureCount = healthy ? 0 : target.failureCount + 1;
 
     await this.options.registry.updateLocationHealth(
       target.id,
       {
         healthy,
-        checkedAt: new Date(),
+        checkedAt,
       },
       this.options.failureThreshold,
     );
+
+    return {
+      target,
+      healthy,
+      checkedAt,
+      failureCount,
+    };
   }
 
   private async checkTarget(target: HealthCheckTarget): Promise<boolean> {
@@ -145,5 +166,42 @@ export class HealthCheckService {
     const match = /^HTTP\/\d(?:\.\d)?\s+(\d{3})\b/.exec(statusLine);
 
     return match ? Number(match[1]) : null;
+  }
+
+  private logRunStatus(results: HealthCheckRunResult[]): void {
+    const healthyServers = results.filter((result) => result.healthy).length;
+    const unhealthyResults = results.filter((result) => !result.healthy);
+    const totalServers = results.length;
+    const status = this.getRunStatus(healthyServers, totalServers);
+
+    console.log("[HealthCheck] Status:", {
+      status,
+      healthyServers,
+      unhealthyServers: unhealthyResults.length,
+      totalServers,
+      checkedAt: new Date().toISOString(),
+    });
+
+    for (const result of unhealthyResults) {
+      console.warn("[HealthCheck] Unhealthy server:", {
+        ip: result.target.ip,
+        port: result.target.port,
+        status: "unhealthy",
+        failureCount: result.failureCount,
+        failureThreshold: this.options.failureThreshold,
+        checkedAt: result.checkedAt.toISOString(),
+      });
+    }
+  }
+
+  private getRunStatus(
+    healthyServers: number,
+    totalServers: number,
+  ): HealthCheckRunStatus {
+    if (totalServers === 0) return "no-targets";
+    if (healthyServers === 0) return "unhealthy";
+    if (healthyServers < totalServers) return "degraded";
+
+    return "healthy";
   }
 }
